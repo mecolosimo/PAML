@@ -1,7 +1,7 @@
 import ctypes
 from pathlib import Path
 
-uint8 = ctypes.c_int8
+uint8 = ctypes.c_uint8
 uint64 = ctypes.c_uint64
 
 # get the absolute directory of the CURRENT file
@@ -36,6 +36,12 @@ class Uint256Type(ctypes.Structure):
         ("mid2", uint64),
         ("mid1", uint64),
         ("low", uint64)
+    ]
+
+class Float8Type(ctypes.Structure):
+    # no id saving space
+    _fields_ = [
+        ("f", uint8)
     ]
 
 class AddSub192Result(ctypes.Structure):
@@ -114,6 +120,13 @@ MAX_64BIT = (2**64)
 def check_64bit_bounds(value: int) -> None:
     if not (0 <= value <= MAX_64BIT):
         raise ValueError(f"Integer {value} exceeds 32-bit capacity boundaries.")
+
+# ######
+# float8
+# ######
+
+mathlib.to_float8.argtypes = [ctypes.c_uint32, ctypes.POINTER(Float8Type)]
+mathlib.to_float8.restype = ctypes.c_int8
 
 # Explicitly export at the package level
 __all__ = ["mathlib"]
