@@ -1,21 +1,12 @@
 // Based on https://github.com/kshard/float8/
 // Also see https://en.wikipedia.org/wiki/Minifloat
-.global _main
+// On Mach-o systems, C functions require an underscore prefix in assembly 
 .global _to_float8
 .align 2
 .balign 4
 
 .include "src/paml/macros.s"
 
-// On Mach-o systems, C functions require an underscore prefix in assembly 
-.extern _malloc
-.extern _free
-.extern _printf
-
-.EQU test1, 0x3C23D70A          // 1e-7, -7 => 0x78
-.EQU test2, 0x4B189680          // 1e7, 7 => 0x96
-.EQU test3, 0xCB189680          // -1e7, 7 => 0x96
-.EQU test4, 0x3CA00000          // 0.01953125 => 0x79
 .EQU signMask, 0b10000000       // 0x80
 .EQU exponentMask, 0b01111000   // 0x78
 .EQU mantissaMask, 0b00000111   // 0x07
@@ -27,9 +18,10 @@
 // Base 2
 // bias = 2^(|exponent|-1) - 1
 // high = 2^|exponent| - 1
+// 0 <= exp < 15
 .EQU exponentBias, 7
-.EQU exponentHi, 15             // 0 < exp < 15
-.EQU exponentLo, 0              // this was -7
+.EQU exponentHi, 15
+.EQU exponentLo, 0
 
 .EQU float32Bias, 0x7F          // 0x7F, 127
 .EQU float32pOne, 0x3F800000
@@ -45,22 +37,21 @@
 //   float8Struct    = x1 (ptr)
 // Output:
 //   x0 = 0 underflow, 1 positive overflow, 2 negivate overflow, 3 lossy, 4 exact
-_to_float8: 
-    // Extract mantissa/significand  (23 bits)
-    // The the implicit leading 1 (bit 24) is not added because it shouldn't be stored
-    // plus `mantissaMask` removes it
-    // mantissa := int(bits & 0x7FFFFF)
-    and w7, w0, #0x7FFFFF           // 0111 1111 1111 1111 1111 1111, 23 bits
-
-to_float8_mantissa_nz:
-    PUSH1 x7
-
+_to_float8:
+    // x3, scratch register
     // x4, uint8 sign (1 bit)
     // sign := uint8((bits >> 31) & 0x01)
     lsr x3, x0, #31
     and x4, x3, #0x01               // mov x3, #0x01; and x4, x3, x0, LSL #31; might be faster
 
 to_float8_exponent:
+    // Extract mantissa/significand  (23 bits)
+    // The the implicit leading 1 (bit 24) is not added because it shouldn't be stored
+    // plus `mantissaMask` removes it
+    // mantissa := int(bits & 0x7FFFFF)
+    and w7, w0, #0x7FFFFF           // 0111 1111 1111 1111 1111 1111, 23 bits
+    PUSH1 x7                        // macro, save x7 for use later
+
     // x5, exp float32 (8 bits)
     // w6, exp minifloat
 
